@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hisaab: step-by-step math solver</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4fd1">
+<meta name="claude:search" content="Hisaab is a Hinglish math solver for Class 9 and 10 students. Type a linear or quadratic equation in x, or a calculation, and see the steps and an answer check on a notebook-style page.">
+<style>
+:root{--bg:#f7faff;--line:#d5e3f7;--ink:#14285c;--pen:#1f4fd1;--red:#d8434e;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a30;--line:#22345a;--ink:#e8eefc;--pen:#8fb0ff;--red:#ff7d86;--card:#182644;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a30;--line:#22345a;--ink:#e8eefc;--pen:#8fb0ff;--red:#ff7d86;--card:#182644;color-scheme:dark}
+body{margin:0;background:var(--bg) repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);color:var(--ink);font:16px/32px system-ui,sans-serif;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:32px 16px 64px 28px;border-left:2px solid var(--red)}
+h1{font-size:40px;line-height:64px;margin:0}
+select,input,button{font:inherit;border:2px solid var(--pen);border-radius:6px;background:var(--card);color:var(--ink);padding:8px 12px}
+form{display:flex;gap:8px;margin:32px 0 16px}
+input{flex:1;min-width:0;font-size:20px}
+button{cursor:pointer}
+form button{background:var(--pen);color:var(--bg);font-weight:700}
+.ex{display:flex;flex-wrap:wrap;gap:8px}
+.ex button{padding:0 10px;border-width:1px}
+#out{margin-top:32px;overflow-wrap:anywhere}
+#out p{margin:0;white-space:pre-wrap}
+.ans{font-size:22px;font-weight:700;color:var(--pen);border-bottom:4px double var(--red);display:inline-block}
+.err{color:var(--red)}
+</style>
+</head>
+<body>
+<main>
+<h1>Hisaab</h1>
+<p>Equation ya calculation likho. Har step saath mein dikhega.</p>
+<form id="f"><input id="q" aria-label="Sawaal" placeholder="x^2 - 5x + 6 = 0" autocomplete="off" autocapitalize="off"><button>Hal karo</button></form>
+<div class="ex"><button>2x + 5 = 17</button><button>x^2 - 5x + 6 = 0</button><button>3(x - 2) = x/2 + 4</button><button>(25 + 15) * 3 / 8</button></div>
+<div id="out" aria-live="polite"></div>
+<h2>Geometry aur trigonometry</h2>
+<select id="sel" aria-label="Formula chuno"></select>
+<div id="in"></div>
+<p><button id="go" type="button">Nikalo</button></p>
+<div id="res" aria-live="polite" style="white-space:pre-line"></div>
+<p style="margin-top:64px">Word problems abhi nahi hote.</p>
+</main>
+<script>
+const zero=v=>Math.abs(v)<1e-10;
+function parse(s){
+  const t=s.match(/\d+(\.\d*)?|\.\d+|\S/g)||[];let i=0;
+  const trim=p=>{while(p.length>1&&zero(p[p.length-1]))p.pop();if(p.length>3)throw'Abhi sirf x² tak ki equation hal hoti hai.';if(!p.every(Number.isFinite))throw'Ye number hal nahi ho sakta. Kahin 0 se divide to nahi?';return p};
+  const add=(a,b,k=1)=>trim(Array.from({length:Math.max(a.length,b.length)},(_,j)=>(a[j]||0)+k*(b[j]||0)));
+  const mul=(a,b)=>{const r=Array(a.length+b.length-1).fill(0);a.forEach((x,m)=>b.forEach((y,n)=>r[m+n]+=x*y));return trim(r)};
+  function expr(){let v=term();while(t[i]=='+'||t[i]=='-'){const k=t[i++]=='+'?1:-1;v=add(v,term(),k)}return v}
+  function term(){let v=unary();for(;;){
+    if(t[i]=='*')i++,v=mul(v,unary());
+    else if(t[i]=='/'){i++;const d=unary();if(d.length>1)throw'x se divide wale sawaal abhi nahi hote.';if(zero(d[0]))throw'0 se divide nahi kar sakte.';v=trim(v.map(c=>c/d[0]))}
+    else if(t[i]=='x'||t[i]=='(')v=mul(v,power());
+    else return v}}
+  function unary(){if(t[i]=='-'){i++;return unary().map(c=>-c)}if(t[i]=='+'){i++;return unary()}return power()}
+  function power(){let v=atom();if(t[i]=='^'){i++;const e=unary();const n=e[0];if(e.length>1||!Number.isInteger(n)||Math.abs(n)>20)throw'Power chhota poora number hona chahiye.';
+    if(v.length==1)return trim([v[0]**n]);if(n<0)throw'x ki negative power abhi nahi hoti.';let r=[1];for(let j=0;j<n;j++)r=mul(r,v);return r}return v}
+  function atom(){const k=t[i++];if(k=='('){const v=expr();if(t[i++]!=')')throw'Bracket band karna reh gaya.';return v}
+    if(k=='x')return[0,1];if(/^\.?\d/.test(k||''))return trim([+k]);throw'Samajh nahi aaya. Sirf numbers, x, + - * / ^ aur bracket use karo.'}
+  const v=expr();if(i<t.length)throw'"'+t[i]+'" ke paas kuch galat likha hai.';return v
+}
+function num(v){
+  if(zero(v))return'0';
+  for(let d=1;d<=1000;d++){const n=Math.round(v*d);if(Math.abs(v*d-n)<1e-9*Math.max(1,Math.abs(v)))return d==1?String(n):n+'/'+d}
+  return'≈ '+Number(v.toPrecision(8))
+}
+const par=v=>v<0||/[\/≈]/.test(num(v))?'('+num(v)+')':num(v);
+function poly(p){
+  let s='';for(let j=p.length-1;j>=0;j--){const c=p[j]||0;if(zero(c))continue;const a=Math.abs(c),x=['','x','x²'][j];
+    s+=(s?(c<0?' − ':' + '):(c<0?'−':''))+(j&&zero(a-1)?'':par(a))+x}
+  return s||'0'
+}
+const eq=(v)=>'x '+(num(v)[0]=='≈'?num(v):'= '+num(v));
+function solve(raw){
+  const s=raw.toLowerCase().replace(/²/g,'^2').replace(/[×·]/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+  const side=s.split('=');
+  if(side.length>2)throw'Sirf ek = lagao.';
+  if(side.length==1){const p=parse(s);return p.length==1?{a:'Jawab: '+num(p[0])}:{steps:['Simplify karne par:'],a:poly(p)}}
+  const L=parse(side[0]),R=parse(side[1]);
+  const p=[0,1,2].map(j=>(L[j]||0)-(R[j]||0));while(p.length>1&&zero(p[p.length-1]))p.pop();
+  const [c,b=0,a=0]=p;
+  const at=(q,x)=>q.reduce((r,k,j)=>r+k*x**j,0);
+  const check=x=>'Jaanch, '+eq(x)+': left = '+num(at(L,x))+', right = '+num(at(R,x))+' ✓';
+  const steps=['Sab kuch ek taraf laao: '+poly(p)+' = 0'];
+  if(p.length==1)return{steps,a:zero(c)?'Har x iska hal hai.':'Iska koi hal nahi hai.'};
+  if(p.length==2){const x=-c/b;steps.push('Number ko doosri taraf le jao: '+poly([0,b])+' = '+num(-c),'Dono taraf '+par(b)+' se divide karo.');return{steps,a:eq(x),check:[check(x)]}}
+  const D=b*b-4*a*c;
+  steps.push('a = '+num(a)+', b = '+num(b)+', c = '+num(c),'D = b² − 4ac = '+num(D),'Formula: x = (−b ± √D) / 2a');
+  if(D<-1e-10)return{steps,a:'D < 0, isliye koi real root nahi hai.'};
+  const r=Math.sqrt(Math.max(D,0)),x=(-b+r)/(2*a),y=(-b-r)/(2*a);
+  return zero(D)?{steps,a:eq(x)+' (dono root barabar)',check:[check(x)]}:{steps,a:eq(x)+'  ya  '+eq(y),check:[check(x),check(y)]}
+}
+const out=document.getElementById('out'),q=document.getElementById('q');
+function line(t,c){const p=document.createElement('p');p.textContent=t;if(c)p.className=c;out.append(p)}
+function run(){
+  out.textContent='';
+  if(!q.value.trim())return line('Pehle sawaal likho.','err');
+  try{const r=solve(q.value);(r.steps||[]).forEach((s,i)=>line(r.steps.length>1?(i+1)+'. '+s:s));line(r.a,'ans');(r.check||[]).forEach(s=>line(s))}
+  catch(e){line(typeof e=='string'?e:'Ye sawaal hal nahi ho paya.','err')}
+}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();run()};
+document.querySelector('.ex').onclick=e=>{if(e.target.tagName=='BUTTON'){q.value=e.target.textContent;run()}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const r4=v=>Number(v.toFixed(4)),rad=a=>a*Math.PI/180;
+const F=[
+['Circle: area aur ghera',['radius r'],r=>`Area = πr² = ${r4(Math.PI*r*r)}\nGhera = 2πr = ${r4(2*Math.PI*r)}`],
+['Rectangle',['lambai l','chaudai b'],(l,b)=>`Area = l × b = ${r4(l*b)}\nPerimeter = 2(l + b) = ${r4(2*(l+b))}`],
+['Triangle: teeno sides (Heron)',['side a','side b','side c'],(a,b,c)=>{if(a+b<=c||a+c<=b||b+c<=a)return'Ye sides triangle nahi banati.';const s=(a+b+c)/2;return`s = (a+b+c)/2 = ${r4(s)}\nArea = √[s(s−a)(s−b)(s−c)] = ${r4(Math.sqrt(s*(s-a)*(s-b)*(s-c)))}`}],
+['Pythagoras: karn nikalo',['base','height'],(a,b)=>`karn = √(base² + height²) = ${r4(Math.hypot(a,b))}`],
+['Cylinder',['radius r','height h'],(r,h)=>`Volume = πr²h = ${r4(Math.PI*r*r*h)}\nKul surface area = 2πr(r + h) = ${r4(2*Math.PI*r*(r+h))}`],
+['Sphere',['radius r'],r=>`Volume = 4/3 πr³ = ${r4(4/3*Math.PI*r**3)}\nSurface area = 4πr² = ${r4(4*Math.PI*r*r)}`],
+['sin, cos, tan',['angle (degree)'],a=>{const c=Math.cos(rad(a));return`sin = ${r4(Math.sin(rad(a)))}\ncos = ${r4(c)}\ntan = ${Math.abs(c)<1e-10?'defined nahi':r4(Math.tan(rad(a)))}`}],
+['Height and distance',['doori d','unnayan kon (degree)'],(d,a)=>a>=90?'Kon 90 se kam hona chahiye.':`height = d × tan θ = ${r4(d*Math.tan(rad(a)))}`]];
+const sel=document.getElementById('sel'),box=document.getElementById('in'),res=document.getElementById('res');
+F.forEach((f,i)=>sel.add(new Option(f[0],i)));
+function fields(){res.textContent='';box.textContent='';F[sel.value][1].forEach(n=>{const e=document.createElement('input');e.type='number';e.step='any';e.placeholder=n;e.setAttribute('aria-label',n);e.style.cssText='display:block;margin-top:8px;width:100%;box-sizing:border-box';box.append(e)})}
+sel.onchange=fields;fields();
+document.getElementById('go').onclick=()=>{const v=[...box.children].map(e=>e.value.trim()===''?NaN:+e.value),angle=sel.value==6;
+  res.textContent=v.some(x=>!Number.isFinite(x)||(!angle&&x<=0))?'Saare khaane sahi number se bharo (0 se bada).':F[sel.value][2](...v)};
+</script>
+</body>
+</html>
